@@ -1,0 +1,16 @@
+# 虚拟环境
+.venv/
+
+# 环境变量（含密钥）
+.env
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 运行产物（本地记忆库 / RAG 知识库）
+memory_data/
+*_kb/
+
+# macOS
+.DS_Store

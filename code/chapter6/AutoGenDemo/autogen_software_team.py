@@ -29,7 +29,8 @@ def create_openai_model_client():
         # model_info，否则会抛出：
         # ValueError: model_info is required when model name is not a valid OpenAI model
         model_info=ModelInfo(
-            family=ModelFamily.ANY,
+            # 自定义/未知模型应使用字符串值 "unknown"，而不是类型别名 ModelFamily.ANY
+            family=ModelFamily.UNKNOWN,
             vision=False,
             function_calling=True,
             json_output=True,
@@ -60,6 +61,9 @@ def create_product_manager(model_client):
         name="ProductManager",
         model_client=model_client,
         system_message=system_message,
+        # ClinePass 网关在非流式模式下会把结果包一层 {"data": {...}}，
+        # 导致 OpenAI SDK 解析出 choices=None，因此必须走流式接口。
+        model_client_stream=True,
     )
 
 def create_engineer(model_client):
@@ -85,6 +89,8 @@ def create_engineer(model_client):
         name="Engineer",
         model_client=model_client,
         system_message=system_message,
+        # 同上：ClinePass 网关非流式响应会被包裹导致解析失败，必须走流式。
+        model_client_stream=True,
     )
 
 def create_code_reviewer(model_client):
@@ -110,6 +116,8 @@ def create_code_reviewer(model_client):
         name="CodeReviewer",
         model_client=model_client,
         system_message=system_message,
+        # 同上：ClinePass 网关非流式响应会被包裹导致解析失败，必须走流式。
+        model_client_stream=True,
     )
 
 def create_user_proxy():
@@ -123,6 +131,10 @@ def create_user_proxy():
 4. 提供用户反馈和建议
 
 完成测试后请回复 TERMINATE。""",
+        # 非交互式运行时，默认 input_func 会阻塞等待 stdin 输入。
+        # 这里自动回复 TERMINATE，让团队协作能够自动结束；
+        # 如需交互式演示，可删除该参数（默认会提示用户输入）。
+        input_func=lambda prompt: "TERMINATE",
     )
 
 async def run_software_development_team():

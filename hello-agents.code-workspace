@@ -1,0 +1,13 @@
+{
+  "folders": [
+    {
+      "name": "hello-agents",
+      "path": "."
+    },
+    {
+      "name": "chapter8",
+      "path": "code/chapter8"
+    }
+  ],
+  "settings": {}
+}

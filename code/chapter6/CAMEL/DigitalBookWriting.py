@@ -2,14 +2,77 @@ from colorama import Fore
 from camel.societies import RolePlaying
 from camel.utils import print_text_animated
 from camel.models import ModelFactory
+from camel.models.openai_compatible_model import OpenAICompatibleModel
 from camel.types import ModelPlatformType
 from dotenv import load_dotenv
+from openai.types.chat import ChatCompletion, ChatCompletionMessage
+from openai.types.chat.chat_completion import Choice
 import os
+import time
 
 load_dotenv()
+
+
+# --- 修复 ClinePass 网关非流式响应被 {"data": {...}} 包裹导致 choices=None ---
+# camel 的 ChatAgent 同步路径要求非流式 ChatCompletion，但 ClinePass 的非流式
+# 返回会把结果包一层 data，OpenAI SDK 解析出 choices=None。
+# 这里给 OpenAICompatibleModel 的同步请求打补丁：底层强制用流式请求，
+# 再把流式分片聚合成一个标准的 ChatCompletion 对象返回给 camel。
+def _patched_request_chat_completion(self, messages, tools=None):
+    request_config = self._prepare_request_config(tools)
+    request_config["stream"] = True
+    request_config["stream_options"] = {"include_usage": True}
+
+    stream = self._client.chat.completions.create(
+        messages=messages,
+        model=self.model_type,
+        **request_config,
+    )
+
+    uid = model = created = None
+    role = "assistant"
+    content_parts = []
+    finish_reason = None
+    usage = None
+
+    for chunk in stream:
+        if chunk.id:
+            uid = chunk.id
+        if chunk.model:
+            model = chunk.model
+        if chunk.created:
+            created = chunk.created
+        if chunk.usage:
+            usage = chunk.usage
+        if chunk.choices:
+            choice = chunk.choices[0]
+            if choice.delta:
+                if choice.delta.role:
+                    role = choice.delta.role
+                if choice.delta.content:
+                    content_parts.append(choice.delta.content)
+            if choice.finish_reason:
+                finish_reason = choice.finish_reason
+
+    message = ChatCompletionMessage(
+        role=role,
+        content="".join(content_parts) or None,
+    )
+    return ChatCompletion(
+        id=uid or "chatcmpl-stream",
+        choices=[Choice(index=0, message=message, finish_reason=finish_reason)],
+        created=created or int(time.time()),
+        model=model or self.model_type,
+        object="chat.completion",
+        usage=usage,
+    )
+
+
+OpenAICompatibleModel._request_chat_completion = _patched_request_chat_completion
+
 LLM_API_KEY = os.getenv("LLM_API_KEY")
 LLM_BASE_URL = os.getenv("LLM_BASE_URL")
-LLM_MODEL = os.getenv("LLM_MODEL")
+LLM_MODEL = os.getenv("LLM_MODEL_ID")
 
 #创建模型,在这里以Qwen为例,调用的百炼大模型平台API
 model = ModelFactory.create(

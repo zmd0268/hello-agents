@@ -8,10 +8,13 @@ import os
 import random
 from typing import List, Dict, Optional
 
+from dotenv import load_dotenv
+
 from agentscope.agent import ReActAgent
-from agentscope.model import DashScopeChatModel
+from agentscope.model import OpenAIChatModel
 from agentscope.pipeline import MsgHub, sequential_pipeline, fanout_pipeline
-from agentscope.formatter import DashScopeMultiAgentFormatter
+from agentscope.formatter import OpenAIMultiAgentFormatter
+from agentscope.message import Msg
 
 from prompt_cn import ChinesePrompts
 from game_roles import GameRoles
@@ -32,6 +35,32 @@ from utils_cn import (
     MAX_GAME_ROUND,
     MAX_DISCUSSION_ROUND,
 )
+
+# 加载当前目录（或上层目录）的 .env，注入 LLM_* 环境变量
+load_dotenv()
+
+
+# --- 修复 AgentScope 1.0.2 的一个 bug ---
+# ReActAgent.handle_interrupt 的签名是 (self, _msg=None)，而 AgentBase.__call__
+# 在 reply 被 asyncio.CancelledError 中断（例如用户 Ctrl+C、网络中断）时，会用
+# handle_interrupt(*args, **kwargs) 透传所有参数。当调用 agent 时带了
+# structured_model=... 这样的关键字参数，就会触发：
+#   TypeError: ReActAgent.handle_interrupt() got an unexpected keyword argument
+#              'structured_model'
+# 这里给它打补丁，使其接受任意参数，避免中断时报出误导性的 TypeError。
+async def _compat_handle_interrupt(self, _msg=None, *args, **kwargs):
+    response_msg = Msg(
+        self.name,
+        "对话已被中断。",
+        "assistant",
+        metadata={},
+    )
+    await self.print(response_msg, True)
+    await self.memory.add(response_msg)
+    return response_msg
+
+
+ReActAgent.handle_interrupt = _compat_handle_interrupt
 
 
 class ThreeKingdomsWerewolfGame:
@@ -60,12 +89,13 @@ class ThreeKingdomsWerewolfGame:
         agent = ReActAgent(
             name=name,
             sys_prompt=ChinesePrompts.get_role_prompt(role, character),
-            model=DashScopeChatModel(
-                model_name="qwen-max",
-                api_key=os.environ["DASHSCOPE_API_KEY"],
-                enable_thinking=True,
+            model=OpenAIChatModel(
+                model_name=os.environ["LLM_MODEL_ID"],
+                api_key=os.environ["LLM_API_KEY"],
+                # ClinePass 是 OpenAI 兼容接口，通过 client_args 传入 base_url
+                client_args={"base_url": os.environ["LLM_BASE_URL"]},
             ),
-            formatter=DashScopeMultiAgentFormatter(),
+            formatter=OpenAIMultiAgentFormatter(),
         )
         
         # 角色身份确认
@@ -367,9 +397,9 @@ class ThreeKingdomsWerewolfGame:
 
 async def main():
     """主函数"""
-    # 检查环境变量
-    if "DASHSCOPE_API_KEY" not in os.environ:
-        print("❌ 请设置环境变量 DASHSCOPE_API_KEY")
+    # 检查环境变量（本项目实际使用 ClinePass 的 LLM_* 配置）
+    if "LLM_API_KEY" not in os.environ:
+        print("❌ 请设置环境变量 LLM_API_KEY")
         return
     
     print("🎮 欢迎来到三国狼人杀！")

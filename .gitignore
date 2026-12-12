@@ -25,6 +25,7 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
+.vscode/
 
 # PyInstaller
 #  Usually these files are written by a python script from a template
@@ -167,3 +168,5 @@ test_*.py
 !test_tools.py
 .workbuddy/
 memory/
+memory_data/
+*_kb/

@@ -1,0 +1,19 @@
+# 第八章示例：HelloAgents 框架的 MemoryTool / RAGTool 记忆与检索
+#
+# 依赖说明：
+#   - hello-agents==0.2.9：本章示例代码基于该版本 API，故精确锁定（不升级 1.x）
+#   - python-dotenv：加载 .env 中的 LLM / Qdrant / Neo4j / Embedding 配置
+#   - audioop-lts：Python 3.13 已移除标准库 audioop，gradio -> pydub 需要它
+[project]
+name = "chapter8"
+version = "0.1.0"
+description = "Chapter 8 demos: MemoryTool & RAGTool (HelloAgents framework)"
+requires-python = ">=3.13"
+dependencies = [
+    "audioop-lts>=0.2.2",
+    "hello-agents[all]==0.2.9",
+    "python-dotenv>=1.2.4",
+    # hello-agents 0.2.9 使用了 qdrant_client.http.models.SearchRequest，
+    # 该 API 自 qdrant-client 1.17.0 起被移除，因此锁定到 1.16.x 以保证兼容。
+    "qdrant-client>=1.9.0,<1.17.0",
+]

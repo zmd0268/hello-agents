@@ -1,0 +1,24 @@
+[project]
+name = "hello-agents-code"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "agentscope==1.0.2",
+    "autogen-agentchat>=0.7.5",
+    "autogen-ext[azure,openai]>=0.7.5",
+    "google-search-results>=2.4.2",
+    "langchain-openai>=1.7.0",
+    "langgraph>=1.2.14",
+    "openai>=3.19.2",
+    "pandas>=2.0.0",
+    "plotly>=5.15.0",
+    "python-dotenv>=1.2.3",
+    "qdrant-client>=1.20.0",
+    "requests>=2.34.2",
+    "streamlit>=1.28.0",
+    "tavily-python>=0.8.4",
+    "tqdm>=4.70.1",
+]
+
+[tool.uv]
+constraint-dependencies = ["mcp<2.0.0"]
